@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NEXAVANTH — An Infinite Digital Universe</title>
+<meta name="description" content="NEXAVANTH: every numerical ID is a unique, deterministic person with posts, photographs, videos and audio.">
+<meta name="theme-color" content="#08090C">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <button id="menu" class="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav">Menu</button>
+  <a class="brand" href="#/home">NEXAVANTH</a>
+  <nav id="nav" aria-label="Main"></nav>
+  <form class="qform top-q" data-go="p" autocomplete="off" novalidate>
+    <input class="qin" inputmode="numeric" placeholder="Profile ID" aria-label="Profile ID">
+    <button type="button" class="qclear" aria-label="Clear" hidden>×</button>
+    <button class="qgo">Go</button>
+    <div class="qprev" hidden></div>
+  </form>
+</header>
+<main id="view" class="view"></main>
+<div id="toast" role="status"></div>
+<div id="lb" hidden></div>
+<script src="data.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
