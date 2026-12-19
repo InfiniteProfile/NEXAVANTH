@@ -30,7 +30,12 @@ function lru(key, fn) {
   if (cache.has(key)) { const v = cache.get(key); cache.delete(key); cache.set(key, v); return v; }
   const v = fn(); cache.set(key, v); if (cache.size > 700) cache.delete(cache.keys().next().value); return v;
 }
-function parseId(s) { s = String(s).trim(); return /^[1-9][0-9]{0,299}$/.test(s) ? BigInt(s) : null; }
+function parseId(s) {
+  s = String(s).trim();
+  if (!/^\d+$/.test(s) || s.length > 1000) return null;
+  s = s.replace(/^0+(?=\d)/, '');
+  return s !== '0' ? BigInt(s) : null;
+}
 function streamId(salt, i) {
   const s = salt + ':' + i;
   const a = BigInt(hash('a' + s)), b = BigInt(hash('b' + s)), c = BigInt(hash('c' + s)), sh = BigInt(hash('s' + s) % 100);
@@ -424,7 +429,7 @@ const views = {
       return;
     }
     const exact = parseId(query);
-    if (exact) { location.replace('#/p/' + exact.toString()); return; }
+    if (exact) { views.profile([exact.toString()]); return; }
     const needle = query.toLocaleLowerCase();
     const found = [], seen = new Set();
     // Search a deterministic discovery index. Each query examines a broad, repeatable
@@ -518,10 +523,23 @@ document.addEventListener('submit', e => {
   const id = parseId(value);
   if (f.dataset.go === 'search') {
     if (!value) { toast('Enter a name, keyword, or profile ID'); return; }
+    // Numeric searches are direct ID lookups, not keyword-index searches.
+    if (/^\d+$/.test(value)) {
+      if (!id) {
+        const pv = f.querySelector('.qprev');
+        pv.hidden = false;
+        pv.innerHTML = '<span class="bad">This ID is too long or invalid. Use up to 1,000 digits.</span>';
+        return;
+      }
+      const target = '#/p/' + id.toString();
+      if (location.hash === target) views.profile([id.toString()]);
+      else location.hash = target;
+      return;
+    }
     location.hash = '#/search/' + encodeURIComponent(value);
     return;
   }
-  if (!id) { const pv = f.querySelector('.qprev'); pv.hidden = false; pv.innerHTML = '<span class="bad">Invalid ID: digits only, no leading zeros, starting at 1.</span>'; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); return; }
+  if (!id) { const pv = f.querySelector('.qprev'); pv.hidden = false; pv.innerHTML = '<span class="bad">Invalid ID: enter a positive whole number using up to 1,000 digits.</span>'; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); return; }
   location.hash = f.dataset.go === 'profiles' ? '#/profiles/' + id : '#/p/' + id;
 });
 document.addEventListener('play', e => { if (e.target.tagName === 'VIDEO') { stopAudio(); document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }); } }, true);
