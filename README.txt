@@ -39,11 +39,9 @@ HOW IT WORKS
   Video: posts use real <video> elements pointing at public sample clips (MDN and
   W3Schools). Posters are painted locally; if the clip cannot be reached (offline),
   a message is shown instead of pretending it plays. Videos never autoplay.
-  Feed: batches of 300 lightweight slots appended via IntersectionObserver (plus a
-  scroll-based fallback). Each slot's profile/post is resolved only when it approaches
-  the viewport; filtered explorers do not eagerly generate content for all 300 slots.
-  Slots outside a 1600px window are emptied and re-created on demand, so media DOM
-  and canvas memory stay small. Only compact keys are kept per resolved slot.
+  Feed: batches of 300 slots appended via IntersectionObserver (plus a scroll
+  fallback). Slots outside a 1600px window are emptied and re-created on demand, so
+  DOM and memory stay small. Only compact keys are kept per slot.
   Routes: #/home #/profiles #/discover #/trending #/media #/photos #/videos #/audio
   #/random #/search #/p/<id>[/photo|video|audio]
 
@@ -51,11 +49,3 @@ NOTES
   Likes toggle locally for the session only; there is no server to store them.
   The Share button copies the profile link (or opens the system share sheet).
   Profile IDs and post content stay identical on every device and refresh.
-
-SEARCH AND PROFILE HISTORY
-  The search bar accepts exact numeric profile IDs or text keywords. Text search
-  checks a deterministic discovery sample against names, usernames, locations,
-  occupations, interests, hobbies, biographies and recent generated post text.
-  Each profile's Profile History combines identity milestones with dated entries
-  generated from that same profile's posts. This is a static-site discovery index,
-  not a global server-side search across every mathematically possible ID.
