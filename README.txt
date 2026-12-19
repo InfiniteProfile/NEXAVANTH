@@ -51,3 +51,11 @@ NOTES
   Likes toggle locally for the session only; there is no server to store them.
   The Share button copies the profile link (or opens the system share sheet).
   Profile IDs and post content stay identical on every device and refresh.
+
+SEARCH AND PROFILE HISTORY
+  The search bar accepts exact numeric profile IDs or text keywords. Text search
+  checks a deterministic discovery sample against names, usernames, locations,
+  occupations, interests, hobbies, biographies and recent generated post text.
+  Each profile's Profile History combines identity milestones with dated entries
+  generated from that same profile's posts. This is a static-site discovery index,
+  not a global server-side search across every mathematically possible ID.

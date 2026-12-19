@@ -127,3 +127,10 @@ h3{margin:20px 0 8px;font-size:13px;letter-spacing:.2em;text-transform:uppercase
 }
 @media(max-width:380px){.post{padding:10px}.post footer button{padding:8px;font-size:12px}.chip{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Search and expanded profile history */
+.search-help, .search-results { max-width: 1100px; margin: 28px auto; padding: 0 18px; }
+.search-help { border: 1px solid var(--line, #292a33); border-radius: 16px; padding: 20px; background: var(--surface, #101116); }
+.search-help h3 { margin: 0 0 8px; }
+.history-kind { display: inline-block; margin: 0 9px 5px 0; padding: 3px 8px; border: 1px solid var(--line, #292a33); border-radius: 999px; color: var(--muted, #A5A7B2); font-size: .72rem; vertical-align: middle; }
+.tl li { line-height: 1.55; }

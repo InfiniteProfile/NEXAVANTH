@@ -379,7 +379,7 @@ const rowFeed = (resolve, batch) => makeFeed($('#feed'), { resolve, render: id =
 const V = $('#view');
 const NAV = [['home', 'Home'], ['profiles', 'Infinite Profiles'], ['discover', 'Discover'], ['trending', 'Trending'], ['media', 'Media Explorer'], ['photos', 'Photo Explorer'], ['videos', 'Video Explorer'], ['audio', 'Audio Explorer'], ['random', 'Random Profile'], ['search', 'Profile Search']];
 $('#nav').innerHTML = NAV.map(n => `<a href="#/${n[0]}" data-r="${n[0]}">${n[1]}</a>`).join('');
-const qform = (go, ph) => `<form class="qform" data-go="${go}" autocomplete="off" novalidate><input class="qin" inputmode="numeric" placeholder="${ph || 'Enter a profile ID, any size'}" aria-label="Profile ID"><button type="button" class="qclear" aria-label="Clear" hidden>\u00D7</button><button class="qgo">Go</button><div class="qprev" hidden></div></form>`;
+const qform = (go, ph) => `<form class="qform" data-go="${go}" autocomplete="off" novalidate><input class="qin" inputmode="${go === 'search' ? 'search' : 'numeric'}" placeholder="${ph || (go === 'search' ? 'Search names, usernames, places, interests, posts or exact ID' : 'Enter a profile ID, any size')}" aria-label="${go === 'search' ? 'Search profiles and posts' : 'Profile ID'}"><button type="button" class="qclear" aria-label="Clear" hidden>\u00D7</button><button class="qgo">Search</button><div class="qprev" hidden></div></form>`;
 function setView(html) { V.className = 'view'; V.innerHTML = html; scrollTo(0, 0); hydrate(V); void V.offsetWidth; V.classList.add('in'); }
 const chips = (items, cur, base) => `<div class="chips">${items.map(([k, l]) => `<a class="chip${k === cur ? ' on' : ''}" href="#/${base}${k ? '/' + k : ''}">${l}</a>`).join('')}</div>`;
 const strip = (title, ps) => `<h2 class="sec">${title}</h2><div class="strip">${ps.map(miniHTML).join('')}</div>`;
@@ -388,7 +388,7 @@ function related(p) { const out = [], seen = new Set([p.s]); for (let j = 0; j <
 
 const views = {
   home() {
-    setView(`<section class="hero"><p class="eyebrow">Digital civilization archive</p><h1>NEXAVANTH</h1><p class="lead">Every numerical ID is a unique person. Every person has a story. Explore without end.</p>${qform('p', 'Find a person by ID, e.g. 48213 or 902384750293847561923')}<div class="cta"><a class="btn" href="#/random">Random profile</a><a class="btn ghost" href="#/profiles">Browse identities</a></div></section><h2 class="sec">Live from the universe</h2><div id="feed" class="feed"></div>`);
+    setView(`<section class="hero"><p class="eyebrow">Digital civilization archive</p><h1>NEXAVANTH</h1><p class="lead">Every numerical ID is a unique person. Every person has a story. Explore without end.</p>${qform('search', 'Search names, usernames, locations, interests, posts or enter an exact ID')}<div class="cta"><a class="btn" href="#/random">Random profile</a><a class="btn ghost" href="#/profiles">Browse identities</a></div></section><h2 class="sec">Live from the universe</h2><div id="feed" class="feed"></div>`);
     postFeed('H', 'all');
   },
   profiles(a) {
@@ -417,8 +417,33 @@ const views = {
     const u = crypto.getRandomValues(new Uint32Array(4)), id = ((BigInt(u[0]) << 96n | BigInt(u[1]) << 64n | BigInt(u[2]) << 32n | BigInt(u[3])) >> BigInt(u[3] % 90)) + 1n;
     location.replace('#/p/' + id);
   },
-  search() {
-    setView(`<section class="hero small"><h1>Profile Search</h1><p class="lead">Exact numerical IDs only. Positive integers up to 300 digits, no partial matches.</p>${qform('p')}</section>`);
+  search(a = []) {
+    let query = a[0] || ''; try { query = decodeURIComponent(query); } catch (_) {} query = query.trim();
+    if (!query) {
+      setView(`<section class="hero small"><h1>Search NEXAVANTH</h1><p class="lead">Search people and their histories by name, username, location, occupation, interests, hobbies, biography, or post text. Enter an exact numerical ID to open that profile directly.</p>${qform('search')}</section><section class="search-help"><h3>What you can search</h3><p class="muted">Try a name such as “Mira”, a city such as “Osaka”, a profession such as “photographer”, an interest such as “open-source”, or a phrase from a post.</p></section>`);
+      return;
+    }
+    const exact = parseId(query);
+    if (exact) { location.replace('#/p/' + exact.toString()); return; }
+    const needle = query.toLocaleLowerCase();
+    const found = [], seen = new Set();
+    // Search a deterministic discovery index. Each query examines a broad, repeatable
+    // sample of generated identities and their own recent posts without a backend.
+    for (let i = 0; i < 2400 && found.length < 48; i++) {
+      const p = profile(streamId('NEXAVANTH_SEARCH', i));
+      const fields = [p.name, p.user, p.city, p.country, p.job, p.cat, p.bio, p.pers.n, ...p.interests, ...p.hobbies];
+      let hit = fields.some(x => String(x).toLocaleLowerCase().includes(needle));
+      if (!hit) {
+        for (let k = 0; k < 8; k++) {
+          const q = post(p, k);
+          if ((q.caption + ' ' + q.desc).toLocaleLowerCase().includes(needle)) { hit = true; break; }
+        }
+      }
+      if (hit && !seen.has(p.s)) { seen.add(p.s); found.push(p); }
+    }
+    const results = found.map(rowHTML).join('');
+    setView(`<section class="hero small"><h1>Search Results</h1><p class="lead">Results for “${esc(query)}” · ${found.length} matching identities</p>${qform('search')}</section><div class="search-results"><h2 class="sec">${found.length ? 'Matching profiles' : 'No matches in the current discovery index'}</h2>${found.length ? `<div class="feed list">${results}</div>` : `<p class="muted">Try a shorter or different keyword, or search by an exact numerical profile ID. Search covers generated profile details and recent post text.</p>`}</div>`);
+    const inp = V.querySelector('.qin'); if (inp) inp.value = query;
   },
   profile(a) {
     const id = parseId(a[0]);
@@ -432,7 +457,7 @@ const views = {
 <dl class="facts"><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>Gender</dt><dd>${p.gender}</dd></div><div><dt>Location</dt><dd>${esc(p.city)}, ${esc(p.country)}</dd></div><div><dt>Occupation</dt><dd>${esc(cap(p.job))}</dd></div><div><dt>Personality</dt><dd>${p.pers.n}</dd></div><div><dt>Joined</dt><dd>${fdate(p.created)}</dd></div></dl>
 <div class="stats"><div><b>${fmt(p.posts)}</b><span>Posts</span></div><div><b>${fmt(p.followers)}</b><span>Followers</span></div><div><b>${fmt(p.following)}</b><span>Following</span></div><div><b>${(1 + (hash('E' + p.s) % 900) / 100).toFixed(1)}%</b><span>Engagement</span></div></div>
 <div class="tags">${p.interests.map(i => `<span class="chip">${esc(i)}</span>`).join('')}${p.hobbies.map(i => `<span class="chip alt">${esc(i)}</span>`).join('')}</div>
-<h3>Timeline</h3><ul class="tl">${p.timeline.map(t => `<li><time>${fdate(t[0])}</time>${esc(t[1])}</li>`).join('')}</ul>
+<h3>Profile History</h3><p class="muted">A chronological record of this identity’s milestones and published activity.</p><ul class="tl">${[...p.timeline.map(t => ({ t: t[0], label: t[1], kind: 'Milestone' })), ...Array.from({ length: 24 }, (_, k) => { const q = post(p, k); return { t: q.t, label: q.caption, kind: D.label[q.cat] }; })].sort((x, y) => y.t - x.t).map(t => `<li><time>${fdate(t.t)}</time><span class="history-kind">${esc(t.kind)}</span>${esc(t.label)}</li>`).join('')}</ul>
 ${strip('Related personalities', rel)}
 <nav class="tabs">${tabs.map(t => `<a class="${t[0] === tab ? 'on' : ''}" href="#/p/${p.s}${t[0] === 'all' ? '' : '/' + t[0]}">${t[1]}</a>`).join('')}</nav><div id="feed" class="feed"></div></section>`);
     profFeed(p, tab);
@@ -480,15 +505,22 @@ document.addEventListener('input', e => {
     const f = t.closest('form'), pv = f.querySelector('.qprev'), v = t.value.trim(); f.querySelector('.qclear').hidden = !v;
     if (!v) { pv.hidden = true; return; }
     const id = parseId(v); pv.hidden = false;
-    if (id && f.dataset.go === 'p') { const p = profile(id); pv.innerHTML = `<a href="#/p/${p.s}">${av(p, 56)}<span><b>${esc(p.name)}</b><small>@${esc(p.user)} \u00B7 ${esc(cap(p.job))}</small></span></a>`; hydrate(pv); }
+    if (f.dataset.go === 'search' && !id) pv.innerHTML = `<span class="bad ok">Press Enter to search people, places, interests and post history for “${esc(v)}”.</span>`;
+    else if (id && (f.dataset.go === 'p' || f.dataset.go === 'search')) { const p = profile(id); pv.innerHTML = `<a href="#/p/${p.s}">${av(p, 56)}<span><b>${esc(p.name)}</b><small>@${esc(p.user)} \u00B7 ${esc(cap(p.job))} · Open exact ID</small></span></a>`; hydrate(pv); }
     else if (id) pv.innerHTML = `<span class="bad ok">Press Enter to list from #${esc(v.length > 30 ? v.slice(0, 30) + '\u2026' : v)}</span>`;
-    else pv.innerHTML = '<span class="bad">Invalid ID: digits only, no leading zeros, starting at 1.</span>';
+    else pv.innerHTML = '<span class="bad">Enter a valid ID or a text search.</span>';
   }
 });
 document.addEventListener('change', e => { if (e.target.classList.contains('spd') && AU.cur && AU.cur.el === e.target.closest('.aud')) AU.cur.sp = +e.target.value; });
 document.addEventListener('submit', e => {
   const f = e.target.closest('.qform'); if (!f) return; e.preventDefault();
-  const id = parseId(f.querySelector('.qin').value);
+  const value = f.querySelector('.qin').value.trim();
+  const id = parseId(value);
+  if (f.dataset.go === 'search') {
+    if (!value) { toast('Enter a name, keyword, or profile ID'); return; }
+    location.hash = '#/search/' + encodeURIComponent(value);
+    return;
+  }
   if (!id) { const pv = f.querySelector('.qprev'); pv.hidden = false; pv.innerHTML = '<span class="bad">Invalid ID: digits only, no leading zeros, starting at 1.</span>'; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); return; }
   location.hash = f.dataset.go === 'profiles' ? '#/profiles/' + id : '#/p/' + id;
 });
