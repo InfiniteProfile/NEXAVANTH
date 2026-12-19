@@ -278,27 +278,82 @@ const miniHTML = p => `<a class="mini" href="#/p/${p.s}">${av(p, 96)}<b>${esc(p.
 /* ---------- virtualised infinite feed ---------- */
 const cleanups = [];
 function makeFeed(host, o) {
-  const keys = [], B = o.batch || 300; let n = 0, alive = true;
+  // Resolve each item only when it is close to the viewport. In filtered feeds,
+  // resolving 300 slots eagerly could otherwise generate hundreds of thousands
+  // of posts before the user has even scrolled.
+  const keys = [], B = o.batch || 300; let n = 0, alive = true, tick = 0;
   const sentinel = document.createElement('div'); sentinel.className = 'sent'; host.append(sentinel);
-  const fill = s => { s.style.height = ''; s.innerHTML = o.render(keys[+s.dataset.i]); hydrate(s); s.classList.add('on'); };
+  const resolveAt = i => {
+    if (!Object.prototype.hasOwnProperty.call(keys, i)) keys[i] = o.resolve(i);
+    return keys[i];
+  };
+  const fill = s => {
+    if (!alive || s.classList.contains('on')) return;
+    s.style.height = '';
+    s.innerHTML = o.render(resolveAt(+s.dataset.i));
+    hydrate(s);
+    s.classList.add('on');
+  };
   const empty = s => {
     if (!s.classList.contains('on')) return;
     if (AU.cur && s.contains(AU.cur.el)) return;
     if ([...s.querySelectorAll('video')].some(v => !v.paused)) return;
-    s.style.height = s.offsetHeight + 'px'; s.innerHTML = ''; s.classList.remove('on');
+    s.style.height = s.offsetHeight + 'px';
+    s.innerHTML = '';
+    s.classList.remove('on');
   };
   const hasIO = 'IntersectionObserver' in G;
-  const vio = hasIO ? new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? fill(e.target) : empty(e.target); }, { rootMargin: '1600px 0px' }) : { observe: fill, disconnect() { } };
-  const grow = () => {
-    if (!alive) return; const f = document.createDocumentFragment();
-    for (let j = 0; j < B; j++) { const i = n++; keys[i] = o.resolve(i); const s = document.createElement('div'); s.className = 'slot'; s.dataset.i = i; s.style.height = o.est + 'px'; f.append(s); vio.observe(s); }
-    host.insertBefore(f, sentinel); if (sio) { sio.unobserve(sentinel); sio.observe(sentinel); }
+  const vio = hasIO ? new IntersectionObserver(es => {
+    for (const e of es) e.isIntersecting ? fill(e.target) : empty(e.target);
+  }, { rootMargin: '1600px 0px' }) : null;
+  const scanFallback = () => {
+    if (hasIO || !alive) return;
+    const edge = innerHeight + 1600;
+    host.querySelectorAll('.slot').forEach(s => {
+      const r = s.getBoundingClientRect();
+      if (r.top < edge && r.bottom > -1600) fill(s);
+      else empty(s);
+    });
   };
-  const sio = hasIO ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) grow(); }, { rootMargin: '2500px 0px' }) : null;
-  let tick = 0; const onScroll = () => { if (tick) return; tick = requestAnimationFrame(() => { tick = 0; if (alive && sentinel.getBoundingClientRect().top < innerHeight + 2500) grow(); }); };
+  const grow = () => {
+    if (!alive) return;
+    const f = document.createDocumentFragment();
+    for (let j = 0; j < B; j++) {
+      const i = n++, s = document.createElement('div');
+      s.className = 'slot'; s.dataset.i = i; s.style.height = o.est + 'px';
+      f.append(s);
+      if (vio) vio.observe(s);
+    }
+    host.insertBefore(f, sentinel);
+    if (sio) { sio.unobserve(sentinel); sio.observe(sentinel); }
+    else scanFallback();
+  };
+  const sio = hasIO ? new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting)) grow();
+  }, { rootMargin: '2500px 0px' }) : null;
+  let growing = false;
+  const onScroll = () => {
+    if (tick) return;
+    tick = requestAnimationFrame(() => {
+      tick = 0;
+      if (!alive) return;
+      if (!hasIO) scanFallback();
+      if (!growing && sentinel.getBoundingClientRect().top < innerHeight + 2500) {
+        growing = true;
+        grow();
+        growing = false;
+      }
+    });
+  };
   addEventListener('scroll', onScroll, { passive: true });
   grow();
-  cleanups.push(() => { alive = false; vio.disconnect(); sio && sio.disconnect(); removeEventListener('scroll', onScroll); });
+  cleanups.push(() => {
+    alive = false;
+    if (tick) cancelAnimationFrame(tick);
+    vio && vio.disconnect();
+    sio && sio.disconnect();
+    removeEventListener('scroll', onScroll);
+  });
 }
 function postResolver(salt, filter) {
   return i => {

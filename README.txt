@@ -39,9 +39,11 @@ HOW IT WORKS
   Video: posts use real <video> elements pointing at public sample clips (MDN and
   W3Schools). Posters are painted locally; if the clip cannot be reached (offline),
   a message is shown instead of pretending it plays. Videos never autoplay.
-  Feed: batches of 300 slots appended via IntersectionObserver (plus a scroll
-  fallback). Slots outside a 1600px window are emptied and re-created on demand, so
-  DOM and memory stay small. Only compact keys are kept per slot.
+  Feed: batches of 300 lightweight slots appended via IntersectionObserver (plus a
+  scroll-based fallback). Each slot's profile/post is resolved only when it approaches
+  the viewport; filtered explorers do not eagerly generate content for all 300 slots.
+  Slots outside a 1600px window are emptied and re-created on demand, so media DOM
+  and canvas memory stay small. Only compact keys are kept per resolved slot.
   Routes: #/home #/profiles #/discover #/trending #/media #/photos #/videos #/audio
   #/random #/search #/p/<id>[/photo|video|audio]
 
